@@ -63,47 +63,51 @@ router.post("/", (req, res) => {
 });
 
 // ================= GET JOB =================
-router.get("/:job_number", (req, res) => {
-  db.all(
-    `SELECT * FROM jobs WHERE job_number=? ORDER BY created_at DESC`,
-    [req.params.job_number],
-    (err, rows) => {
-      if (err) return res.status(500).send(err);
+try {
+  const rows = db
+    .prepare(
+      `
+      SELECT * FROM jobs 
+      WHERE job_number = ? 
+      ORDER BY created_at DESC
+    `,
+    )
+    .all(req.params.job_number);
 
-      const parsed = rows.map((row) => ({
-        ...row,
-        data: JSON.parse(row.data || "{}"),
-      }));
+  const parsed = rows.map((row) => ({
+    ...row,
+    data: JSON.parse(row.data || "{}"),
+  }));
 
-      res.send(parsed);
-    },
-  );
-});
+  res.json(parsed);
+} catch (err) {
+  res.status(500).send(err.message);
+}
 
 // GET ALL JOBS (ADMIN)
 
-router.get("/", (req, res) => {
-  db.all(
-    `
-    SELECT * FROM jobs 
-    WHERE id IN (
-      SELECT MAX(id) FROM jobs GROUP BY job_number
+try {
+  const rows = db
+    .prepare(
+      `
+      SELECT * FROM jobs
+      WHERE id IN (
+        SELECT MAX(id) FROM jobs GROUP BY job_number
+      )
+      ORDER BY created_at DESC
+    `,
     )
-    ORDER BY created_at DESC
-  `,
-    [],
-    (err, rows) => {
-      if (err) return res.status(500).send(err);
+    .all();
 
-      const parsed = rows.map((row) => ({
-        ...row,
-        data: JSON.parse(row.data || "{}"),
-      }));
+  const parsed = rows.map((row) => ({
+    ...row,
+    data: JSON.parse(row.data || "{}"),
+  }));
 
-      res.send(parsed);
-    },
-  );
-});
+  res.json(parsed);
+} catch (err) {
+  res.status(500).send(err.message);
+}
 
 router.post("/approve/:id", (req, res) => {
   db.run(
